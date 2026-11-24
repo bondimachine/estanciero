@@ -7,9 +7,22 @@ from PIL import Image
 
 from paths import monopoly_dir
 SRC = monopoly_dir()
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'ESTANCIE')
+FINAL = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'ESTANCIE'))
+# se arma en una carpeta aparte y se cambia al final: si el juego esta abierto no llega a leer
+# archivos a medio hacer (ni los originales que se copian primero)
+OUT = FINAL + '.nuevo'
+
+
+def running_game():
+    """True si hay un DOSBox con la carpeta del juego montada (recompilar en medio de una partida
+    le cambia los archivos que el juego vuelve a abrir: tarjetas, sonidos)."""
+    import subprocess
+    ps = subprocess.run(['ps', '-axo', 'command'], capture_output=True, text=True).stdout
+    return any('dosbox' in l.lower() and FINAL in l for l in ps.splitlines())
 
 def main():
+    if running_game() and not os.environ.get('FORZAR'):
+        sys.exit('Hay un DOSBox jugando con %s: cerralo primero (o FORZAR=1).' % FINAL)
     if os.path.exists(OUT): shutil.rmtree(OUT)
     os.makedirs(OUT)
     for f in os.listdir(SRC):
@@ -27,8 +40,12 @@ def main():
     for k, d in center.piles(ents, img.tobytes()).items(): out[k] = ('new', d)
     l16, l17 = layers.make(board, img, make_board.build.textmask, ents[16], ents[17], ents[18])
     out[16] = ('new', l16); out[17] = ('new', l17)
-    import ini_es
+    import ini_es, carteles
     out[4] = ('new', ini_es.translate(ents[4]))
+    out[0] = ('new', carteles.patch_entry(ents[0]))      # carteles "SE VENDE" del cuadro de compra
+    import recursos                                      # fichas nuevas, sus iconos y el de "Usted"
+    fents = list(ents); fents[0] = out[0][1]
+    for k, d in recursos.fichas(fents).items(): out[k] = ('new', d)
     fpf.write_fpf(os.path.join(OUT, 'MPFP.FPF'), out, z)
     open(os.path.join(OUT, 'MP.INI'), 'wb').write(ini_es.translate(ents[4]))
     img.putpalette(scr.pal(board)); img.save(os.path.join(OUT, '..', 'tablero_estanciero.png'))
@@ -63,28 +80,37 @@ def main():
         G = gframes.get(k, F0).copy(); m = F0 == 6
         G[m] = NB[y:y + h, x:x + W][m]
         fixed[k] = anim.from_pixels(W, h, bytearray(G.astype(np.uint8).tobytes()))
-    for k in cards.CARDS: fixed[k] = cards.fix(k, aents[k], gframes.get(k))[0]
-    # presentacion (salida y baile) redibujada aparte: assets/gaucho_intro_gemini.jpeg
-    import intro_gemini
-    for k, (G, _) in intro_gemini.frames(scr.pal(board), NB).items():
-        fixed[k] = anim.from_pixels(G.shape[1], G.shape[0], bytearray(G.tobytes()))
+    # cuadros redibujados (escenas con el gaucho y tarjetas): assets/animaciones; a las tarjetas
+    # cards.fix les escribe el texto
+    for k, G in recursos.animaciones().items():
+        fixed[k] = cards.fix(k, None, G, erase=False)[0] if k in cards.CARDS else \
+            anim.from_pixels(G.shape[1], G.shape[0], bytearray(G.tobytes()))
+    # Tio Sam con los colores de Argentina
+    import tio_sam
+    for k in tio_sam.FRAMES:
+        src = fixed[k] if k in fixed else aents[k]
+        wb, h, data, _ = anim.decode(src); W, px = anim.to_pixels(wb, h, data, 'planar')
+        G = tio_sam.recolor(np.frombuffer(bytes(px), dtype=np.uint8).reshape(h, W))
+        fixed[k] = anim.from_pixels(W, h, bytearray(G.tobytes()))
     aout = list(araw)
     for k, d in fixed.items(): aout[k] = ('new', d)
     fpf.write_fpf(os.path.join(OUT, 'MPANIMFP.FPF'), aout, az)
     # 2) Musica
     raw, z = fpf.raw_entries(os.path.join(SRC, 'MPSNDFP.FPF'))
     out = list(raw)
-    theme = os.environ.get('THEME', os.path.join(HERE, '..', 'music', 'a_don_ata.mid'))
-    import midi_theme
-    slots, mel, notes = midi_theme.build(theme)
-    for i, d in enumerate(slots): out[i] = ('new', d)
-    midi_theme.write_mid(os.path.join(OUT, '..', 'tema_estanciero.mid'), [(0, 75, [(a, b, k, 100) for a, b, k in mel])])
-    print('tema:', os.path.basename(theme))
+    for i, d in enumerate(recursos.musica()): out[i] = ('new', d)      # tema de la intro
+    for k, d in recursos.sonidos(fpf.extract(os.path.join(SRC, 'MPSNDFP.FPF'))).items():
+        out[k] = ('new', d)                              # voces y efectos nuevos
     fpf.write_fpf(os.path.join(OUT, 'MPSNDFP.FPF'), out, z)
     # 3) Ejecutable
     patch_exe.patch(os.path.join(SRC, 'MP.EXE'), os.path.join(OUT, 'MP.EXE'))
     # 4) Lanzador
     open(os.path.join(OUT, 'ESTANCIE.BAT'), 'wb').write(b'@echo off\r\nmp DIGI=IBM1BIT.COM MIDI=PCSPKR.ADV SCORE=0\r\n')
-    print('Listo:', os.path.abspath(OUT))
+    old = FINAL + '.viejo'
+    if os.path.exists(old): shutil.rmtree(old)
+    if os.path.exists(FINAL): os.rename(FINAL, old)
+    os.rename(OUT, FINAL)
+    if os.path.exists(old): shutil.rmtree(old)
+    print('Listo:', FINAL)
 
 if __name__ == '__main__': main()

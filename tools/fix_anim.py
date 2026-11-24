@@ -44,7 +44,7 @@ def rebuild(found, orig_px, new_px, frames=None):
             # se dibuja en cualquiera de las 'O' de MONOPOLY: cuadro minimo de fondo
             # la intro termina en la 'O' corrida una letra (-48,+48): usar ese fondo
             xx,yy={66:(216,213),99:(216,213),140:(216,213),65:(224,233),98:(224,233),141:(224,233),
-                   64:(232,245),97:(232,245),142:(228,245)}[k]
+                   64:(232,245),97:(232,245),142:(232,245)}[k]
             G=N[yy:yy+h,xx:xx+W].copy(); out[k]=anim.from_pixels(W,h,bytearray(G.tobytes())); continue
         from scipy import ndimage
         diff=F0!=ob

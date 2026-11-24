@@ -10,9 +10,9 @@ FONTS = '/System/Library/Fonts/Supplemental/'
 PROPS = {1:('FORMOSA','SUR'),3:('FORMOSA','NORTE'),
  6:('RIO NEGRO','SUR'),8:('RIO NEGRO','CENTRO'),9:('RIO NEGRO','NORTE'),
  11:('SALTA','SUR'),13:('SALTA','CENTRO'),14:('SALTA','NORTE'),
- 16:('MENDOZA','SUR'),18:('MENDOZA','CENTRO'),19:('MENDOZA','NORTE'),
+ 16:('TUCUMAN','SUR'),18:('TUCUMAN','CENTRO'),19:('TUCUMAN','NORTE'),
  21:('SANTA FE','SUR'),23:('SANTA FE','CENTRO'),24:('SANTA FE','NORTE'),
- 26:('TUCUMAN','SUR'),27:('TUCUMAN','CENTRO'),29:('TUCUMAN','NORTE'),
+ 26:('MENDOZA','SUR'),27:('MENDOZA','CENTRO'),29:('MENDOZA','NORTE'),
  31:('CORDOBA','SUR'),32:('CORDOBA','CENTRO'),34:('CORDOBA','NORTE'),
  37:('BUENOS AIRES','SUR'),39:('BUENOS AIRES','NORTE')}
 TITLES = {2:['DESTINO'],17:['DESTINO'],33:['DESTINO'],7:['SUERTE'],22:['SUERTE'],36:['SUERTE'],
@@ -152,8 +152,8 @@ def corners(img):
     for y in range(416,460):
         for x in range(416,473):
             if px[x,y] in (RED,DKRED,BLACK,7,8) : px[x,y]=BG
-    m=ttf_text('SALIDA',15).rotate(45,expand=True)
-    stamp(img,m,443-m.width//2,433-m.height//2,RED)
+    m=ttf_text('SALIDA',13).rotate(45,expand=True)          # que no pise el borde de arriba
+    stamp(img,m,444-m.width//2,437-m.height//2,RED)
     # Comisaria: JUST (vertical izq) / VISITING (abajo)
     for y in range(416,473):
         for x in range(7,18):

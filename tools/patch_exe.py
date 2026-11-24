@@ -4,12 +4,12 @@ H = 29696
 NAMES = ["Salida","Formosa Zona Sur","Destino","Formosa Zona Norte","Impuesto a los Reditos",
  "F.C. Gral. Belgrano","Rio Negro Zona Sur","Suerte","Rio Negro Zona Centro","Rio Negro Zona Norte",
  "Comisaria","Salta Zona Sur","Compania Petrolera","Salta Zona Centro","Salta Zona Norte",
- "F.C. Gral. San Martin","Mendoza Zona Sur","Destino","Mendoza Zona Centro","Mendoza Zona Norte",
+ "F.C. Gral. San Martin","Tucuman Zona Sur","Destino","Tucuman Zona Centro","Tucuman Zona Norte",
  "Descanso","Santa Fe Zona Sur","Suerte","Santa Fe Zona Centro","Santa Fe Zona Norte",
- "F.C. Gral. Mitre","Tucuman Zona Sur","Tucuman Zona Centro","Bodega","Tucuman Zona Norte",
+ "F.C. Gral. Mitre","Mendoza Zona Sur","Mendoza Zona Centro","Bodega","Mendoza Zona Norte",
  "Marche Preso","Cordoba Zona Sur","Cordoba Zona Centro","Destino","Cordoba Zona Norte",
  "F.C. Gral. Urquiza","Suerte","Buenos Aires Zona Sur","Impuesto a las Ventas","Buenos Aires Zona Norte"]
-GROUPS = ["Formosa","Rio Negro","Salta","Mendoza","Santa Fe","Tucuman","Cordoba","Buenos Aires","Companias","Ferrocarriles"]
+GROUPS = ["Formosa","Rio Negro","Salta","Tucuman","Santa Fe","Mendoza","Cordoba","Buenos Aires","Companias","Ferrocarriles"]
 
 LOG = {
 "Welcome To Monopoly Deluxe!":"Bienvenidos al Estanciero!",
@@ -94,8 +94,8 @@ LOG = {
 "Pay owner 10 times roll of dice":"Pague al dueno 10 veces los dados",
 "Pay owner twice normal rent":"Pague al dueno el doble del alquiler",
 }
-TOKENS = {"Dog":"Perro","Wheelbarrow":"Carretilla","Car":"Auto","Ship":"Barco","Shoe":"Bota","Hat":"Boina",
- "Iron":"Plancha","Cannon":"Canon","Thimble":"Dedal","Horse":"Caballo"}
+TOKENS = {"Dog":"Dogo","Wheelbarrow":"Carretilla","Car":"Tractor","Ship":"Carreta","Shoe":"Alpargata","Hat":"Boina",
+ "Iron":"Guitarra","Cannon":"Boleadoras","Thimble":"Mate","Horse":"Caballo"}
 REASONS = {
 "it is not a property.":"no es un campo.",
 "you do not own it.":"no es suyo.",
@@ -134,7 +134,11 @@ INPLACE = {
 "You Are Here":"Esta aqui", "&Start":"&Jugar", "&Cancel":"&Anular", "Player Setup":"Jugadores", "Players":"Jugador",
 "In Jail":"Preso", "&Rent Due":"&Cobrar", "Raise Cash":"Juntar $",
 "{\\ul T}ake \\gs118":"{\\ul T}omo \\gs118", "{\\ul G}ive \\gs71\\tm1\\gs71":"{\\ul D}oy \\gs71\\tm1\\gs71",
-"Property Auction":"Remate de campo", "House Auction":"Remate chacra", "Hotel Auction":"Remate estan.",
+"With %d House%s":"Con %d Chacra%s", "Houses cost $%d. each":"Chacras: $%d. c/u",
+"Hotels, $%d. plus 4 houses":"Estancia: $%d. + 4 chacras",
+"all properties in the color group already have hotels.":"todos los campos del grupo ya tienen estancia.",
+"the houses to be turned in for a hotel are subject to auction":"las chacras que se cambian por la estancia van a remate",
+"&Auction":"&Rematar", "%s\rPrice: %s":"%s\rValor: %s", "&Pass":"&Paso", "Income Tax":"Impuesto", "Property Auction":"Remate de campo", "House Auction":"Remate chacra", "Hotel Auction":"Remate estan.",
 "&Begin":"&Dale", "&Pause":"&Pausa", "&Resume":"&Sigue", "&No Sale":"&No va",
 "Mortgage Info":"Hipoteca", "Pay Mortgage Info":"Levantar hipoteca",
 "Takes Victory Lap\n (Applause)":"Vuelta olimpica\n (Aplausos)",
@@ -193,6 +197,45 @@ def inplace(d, old, new, region=(H, 297984)):
     if len(nb)>len(old): raise SystemExit('largo: '+new)
     d[i:i+len(ob)]=nb+b'\0'*(len(ob)-len(nb))
 
+# Cadenas que no entran en su lugar: se escriben en un espacio libre (lo que sobra de un
+# texto largo ya traducido mas corto) y se actualizan sus punteros far.
+TAXMSG_OLD = ("\\sa5 \\gs%d \\r %s\\n\\qj Uncle Sam has kindly given you the choice of paying either a "
+              "$200 flat tax or 10%% of your total worth (total assets).\n Which will it be?")
+TAXMSG_NEW = "\\sa5 \\gs%d \\r %s\\n\\qj Puede pagar $200 fijos o el 10%% de todo lo que tiene.\n Que prefiere?"
+RELOC = {"&Yeah!": "&Ahijuna!", "&Darn!": "&Pucha!", "&Buy It": "&Comprar", "Buy": "Compra",
+         "first": "primer", "second": "segundo"}    # "Es su %s intento de salir"
+SAMELEN = {b"the Bank\0": b"el Banco\0"}      # sin NUL antes (no la encuentra inplace)
+
+
+def relocate(d, mapping, arena):
+    a, b = arena
+    targets = {}
+    for old in mapping:
+        i = d.find(b'\0' + old.encode('latin1') + b'\0', H, len(d))
+        assert i > 0, old
+        targets[i + 1] = old
+    ptrs = find_far_ptrs(d, set(targets), [(H, len(d))])
+    # solo punteros de verdad: el segmento tiene entrada en la tabla de relocacion del MZ
+    n, hdr, rel = struct.unpack_from('<H', d, 6)[0], struct.unpack_from('<H', d, 8)[0] * 16, struct.unpack_from('<H', d, 0x18)[0]
+    R = {hdr + struct.unpack_from('<H', d, rel + 4 * i + 2)[0] * 16 + struct.unpack_from('<H', d, rel + 4 * i)[0]
+         for i in range(n)}
+    ptrs = {k: [(loc, seg) for loc, seg in v if loc + 2 in R] for k, v in ptrs.items()}
+    pos = a
+    for lin, old in targets.items():
+        nb = mapping[old].encode('latin1') + b'\0'
+        if not ptrs.get(lin):
+            print('  (sin punteros far, queda igual):', old); continue
+        assert pos + len(nb) <= b, 'no entra en el espacio libre'
+        d[pos:pos + len(nb)] = nb
+        for loc, seg in ptrs[lin]:
+            off = pos - H - seg * 16
+            if not 0 <= off < 0x10000:            # otro segmento (la palabra ya tiene relocacion)
+                seg, off = (pos - H) // 16, (pos - H) % 16
+                struct.pack_into('<H', d, loc + 2, seg)
+            struct.pack_into('<H', d, loc, off)
+        pos += len(nb)
+
+
 def patch(src, dst):
     d=bytearray(open(src,'rb').read())
     # 1) Nombres de casillas + grupos (punteros en tabla de casillas y de grupos)
@@ -218,6 +261,29 @@ def patch(src, dst):
     # avisos de ayuda del menu
     from help_es import HELP
     for o,n in HELP.items(): inplace(d,o,n)
+    # el resto de los textos (todas las apariciones)
+    from textos_es import TEXTOS, EXACTOS
+    for o, n in EXACTOS.items():
+        ob = o.encode('latin1') + b'\0'; nb = n.encode('latin1')
+        assert len(nb) <= len(o), n
+        i = d.find(ob, H); assert i > 0, o
+        d[i:i + len(o)] = nb + b'\0' * (len(o) - len(nb))
+    for o, n in TEXTOS.items():
+        ob = b'\0' + o.encode('latin1') + b'\0'; nb = n.encode('latin1')
+        assert len(nb) <= len(o), n
+        i = d.find(ob, H); assert i > 0, o
+        while i > 0:
+            d[i + 1:i + 1 + len(o)] = nb + b'\0' * (len(o) - len(nb))
+            i = d.find(ob, i + 1)
+    # impuesto: texto mas corto; lo que sobra queda libre para las cadenas reubicadas
+    i = d.find(b'\0' + TAXMSG_OLD.encode('latin1') + b'\0') + 1
+    assert i > 0
+    nb = TAXMSG_NEW.encode('latin1') + b'\0'
+    end = i + len(TAXMSG_OLD) + 1
+    d[i:end] = nb + b'\0' * (end - i - len(nb))
+    relocate(d, RELOC, (i + len(nb), end - 1))
+    for o, n in SAMELEN.items():
+        j = d.find(o, H); assert j > 0 and len(o) == len(n); d[j:j + len(n)] = n
     # nombres de fichas (registros de tamano fijo)
     for old,new in TOKENS.items():
         i=d.find(old.encode()+b'\0',231300,232200)

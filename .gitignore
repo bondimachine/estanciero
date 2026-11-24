@@ -1,12 +1,18 @@
 # build (contiene los archivos originales del juego): se regenera con tools/build.py
 ESTANCIE/
 # juego original (opcional, si no se usa MONOPOLY_DIR)
-MONOPOLY/
+/MONOPOLY
 # salidas del build para mirar
 tablero_estanciero.png
-tema_estanciero.mid
 intro_preview.png
 # entorno
 .venv/
 __pycache__/
 .DS_Store
+# material de trabajo para Gemini
+/gemini/
+# exportaciones del juego original (se regeneran con tools/export_*.py)
+/fichas/
+/sonidos/
+ESTANCIE.nuevo/
+ESTANCIE.viejo/

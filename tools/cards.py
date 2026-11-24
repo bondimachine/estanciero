@@ -13,14 +13,14 @@ CARDS = {
 175:('D',[((0,70,110,128),["PAGUE $50","AL MÉDICO"])]),
 180:('D',[((0,66,168,145),JAIL_FREE)]),
 183:('D',[((0,38,142,88),["AVANCE HASTA LA SALIDA","(COBRE $200)"])]),
-187:('D',[((0,38,116,82),["MARCHE PRESO","DIRECTO A LA COMISARÍA"]),((0,102,140,145),["NO PASE POR LA SALIDA","NO COBRE $200"])]),
+187:('D',[((0,38,116,82),["MARCHE PRESO","DIRECTO A LA COMISARÍA"]),((0,100,98,146),["NO PASE POR","LA SALIDA","NO COBRE $200"])]),
 192:('D',[((0,38,78,112),["PAGUE","$100 DE","SANATORIO"])]),
 196:('D',[((0,38,130,122),["SEGURO","DE VIDA","","COBRE $100"])]),
 200:('D',[((0,58,106,108),["HEREDA $100","DE UNA TÍA"])]),
 205:('D',[((0,38,128,128),["PAGUE $150","DE CUOTA","DEL COLEGIO"])]),
 209:('D',[((0,30,86,128),["COBRE","$25","POR","SERVICIOS"])]),
 214:('D',[((0,38,92,128),["VENDE","NOVILLOS","EN LINIERS","COBRE $45"])]),
-219:('D',[((0,36,140,128),["ARREGLO DE","ALAMBRADOS","$40 POR CHACRA","$115 POR ESTANCIA"])]),
+219:('D',[((0,36,140,128),["REPARACIÓN","DE RUTAS","$40 POR CHACRA","$115 POR ESTANCIA"])]),
 224:('D',[((0,28,112,112),["DEVOLUCIÓN","DE IMPUESTOS","","COBRE $20"])]),
 228:('S',[((158,12,248,58),["AVANCE HASTA","LA SALIDA"]),((128,112,248,142),["(COBRE $200)"])]),
 233:('S',[((134,12,248,52),["AVANCE HASTA","SANTA FE ZONA NORTE"])]),
@@ -34,7 +34,7 @@ CARDS = {
 271:('S',[((62,0,248,24),["AVANCE HASTA EL FERROCARRIL"]),((88,24,166,62),["MÁS CERCANO","Y PAGUE AL"]),((160,22,200,54),None),((62,20,92,34),None),((88,62,248,148),["DUEÑO EL DOBLE","DEL ALQUILER.","SI NO TIENE DUEÑO,","PUEDE COMPRARLO","AL BANCO."])]),
 276:('S',[((0,28,116,148),["REPARACIONES","GENERALES","","$25 POR CHACRA","$100 POR","ESTANCIA"])]),
 281:('S',[((150,42,248,80),["VIAJE POR EL","F.C. BELGRANO"]),((120,80,248,124),["SI PASA POR LA SALIDA","COBRE $200"])]),
-286:('S',[((72,6,178,52),["MARCHE PRESO"]),((0,122,248,148),["NO PASE POR LA SALIDA, NO COBRE $200"])]),
+286:('S',[((0,26,150,72),["MARCHE PRESO","NO PASE POR LA SALIDA","NO COBRE $200"])]),
 291:('S',[((134,0,248,148),["AVANCE HASTA","LA COMPAÑÍA","MÁS CERCANA.","SI NO TIENE DUEÑO","PUEDE COMPRARLA.","SI TIENE, TIRE","LOS DADOS Y PAGUE","10 VECES LO","QUE SALGA."]),((90,136,248,148),None)]),
 296:('S',[((104,0,248,76),["AVANCE HASTA","BUENOS AIRES","ZONA NORTE"])]),
 }
@@ -67,7 +67,7 @@ def stamp_block(F,rect,lines,color=0):
             sub=F[y:y+m.shape[0],x:x+m.shape[1]]; sub[m[:sub.shape[0],:sub.shape[1]]]=color
         y+=hh+gap
 
-def fix(k, d, F=None):
+def fix(k, d, F=None, erase=True):
     if F is None:
         wb,h,data,_=anim.decode(d); W,px=anim.to_pixels(wb,h,data,'planar')
         F=np.frombuffer(bytes(px),dtype=np.uint8).reshape(h,W).copy()
@@ -80,7 +80,7 @@ def fix(k, d, F=None):
         for ph in (0,1,2,3):
             pos=[(y,x) for y in range(140,148) if y%2==py for x in range(0,240) if x%4==(y+ph)%4]
             if np.mean([F[y,x]==15 for y,x in pos])>0.6: dither=(py,ph)
-    for (x0,y0,x1,y1) in [hrect]+[b[0] for b in blocks]:
+    for (x0,y0,x1,y1) in ([hrect]+[b[0] for b in blocks] if erase else []):
         for y in range(y0,min(y1,F.shape[0])):
             for x in range(x0,min(x1,F.shape[1])):
                 v=F[y,x]; b=bgval(F,bg,dither,y,x)
